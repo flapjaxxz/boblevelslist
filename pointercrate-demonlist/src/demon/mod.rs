@@ -19,8 +19,8 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-#[macro_use]
 mod delete;
+#[macro_use]
 mod get;
 pub mod audit;
 mod paginate;
