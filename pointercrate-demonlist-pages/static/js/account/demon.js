@@ -15,6 +15,8 @@ import {
   valueMissing,
   typeMismatch,
   del,
+  put,
+  get,
   displayError,
   Form,
   post,
@@ -404,6 +406,8 @@ export function initialize() {
 
   let addDemonForm = setupDemonAdditionForm();
 
+  setupListBracketsForm();
+
   let creatorFormDialog = new FormDialog("demon-add-creator-dialog");
   let dialogCreators = document.getElementById("demon-add-creators");
 
@@ -456,4 +460,41 @@ export function initialize() {
       addDemonForm.creators.push(data.creator);
     });
   });
+}
+
+// Lets list administrators change where the main list and the extended list end. The panel is only
+// rendered for list administrators.
+function setupListBracketsForm() {
+  let formElement = document.getElementById("list-brackets-form");
+
+  if (!formElement) return;
+
+  let form = new Form(formElement);
+  let listSize = formElement.querySelector("input[name=list_size]");
+  let extendedListSize = formElement.querySelector(
+    "input[name=extended_list_size]"
+  );
+
+  get("/api/v1/list_information/")
+    .then((response) => {
+      listSize.value = response.data.list_size;
+      extendedListSize.value = response.data.extended_list_size;
+    })
+    .catch(displayError(form));
+
+  form.onSubmit(() => {
+    let data = {
+      list_size: parseInt(listSize.value, 10),
+      extended_list_size: parseInt(extendedListSize.value, 10),
+    };
+
+    put("/api/v1/list_information/", {}, data)
+      .then(() => {
+        form.setSuccess(tr("demonlist", "demon", "list-brackets-panel.success"));
+        demonManager.refresh();
+      })
+      .catch(displayError(form));
+  });
+
+  return form;
 }

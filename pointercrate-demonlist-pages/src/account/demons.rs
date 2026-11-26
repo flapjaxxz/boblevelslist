@@ -149,6 +149,9 @@ impl AccountPageTab for DemonsTab {
             }
             div.right {
                 (submit_panel())
+                @if can_delete {
+                    (list_brackets_panel())
+                }
             }
             (change_name_dialog())
             (change_position_dialog())
@@ -159,6 +162,40 @@ impl AccountPageTab for DemonsTab {
             (change_verifier_dialog())
             (change_publisher_dialog())
             (add_creator_dialog())
+        }
+    }
+}
+
+fn list_brackets_panel() -> Markup {
+    html! {
+        section.panel.fade.js-scroll-anim data-anim = "fade" {
+            div.underlined {
+                h2 {
+                    (tr("list-brackets-panel"))
+                }
+            }
+            p {
+                (tr("list-brackets-panel.info"))
+            }
+            form.flex.col #list-brackets-form novalidate = "" {
+                p.info-red.output {}
+                p.info-green.output {}
+                span.form-input.flex.col #list-brackets-list-size {
+                    label for = "list_size" {
+                        (tr("list-brackets-panel.list-size-field"))
+                    }
+                    input type = "number" name = "list_size" min = "1" required = "";
+                    p.error {}
+                }
+                span.form-input.flex.col #list-brackets-extended-list-size {
+                    label for = "extended_list_size" {
+                        (tr("list-brackets-panel.extended-list-size-field"))
+                    }
+                    input type = "number" name = "extended_list_size" min = "2" required = "";
+                    p.error {}
+                }
+                input.button.blue.hover type = "submit" style = "margin: 15px auto 0px;" value = (tr("list-brackets-panel.submit"));
+            }
         }
     }
 }

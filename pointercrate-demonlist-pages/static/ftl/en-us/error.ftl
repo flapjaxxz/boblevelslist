@@ -35,6 +35,7 @@ error-demonlist-rawrequired = Raw footage much be provided to submit this record
 error-demonlist-malformedrawurl = Raw footage needs to be a valid URL
 error-demonlist-invalidlevelid = Level ID needs to be positive
 error-demonlist-levelidtaken = Another demon already uses this level ID
+error-demonlist-invalidlistbrackets = The main list size must be at least 1 and smaller than the extended list size
 
 error-demonlist-ratelimit-record-submit = You're submitting too many records too fast!
 error-demonlist-ratelimit-record-submit-global = Too many records are being submitted right now!

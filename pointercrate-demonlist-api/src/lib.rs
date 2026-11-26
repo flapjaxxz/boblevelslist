@@ -41,7 +41,7 @@ pub fn setup(rocket: Rocket<Build>) -> Rocket<Build> {
     rocket
         .manage(ratelimits)
         .manage(dash_rs)
-        .mount("/api/v1/list_information/", rocket::routes![misc::list_information])
+        .mount("/api/v1/list_information/", rocket::routes![misc::list_information, misc::set_list_brackets])
         .mount(
             "/api/v1/submitters/",
             rocket::routes![

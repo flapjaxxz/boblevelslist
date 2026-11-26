@@ -200,3 +200,10 @@ demon-creator-dialog = Add creator
     .edit-success = Successfully added creator!
 
 demon-gd-level-id = GD Level ID: { $level-id }
+
+list-brackets-panel = List brackets
+    .info = Choose which positions belong to the Main List and the Extended List. Everything after the Extended List is the Legacy List.
+    .list-size-field = Main List ends at position
+    .extended-list-size-field = Extended List ends at position
+    .submit = Save brackets
+    .success = Saved! The list pages now use the new brackets.

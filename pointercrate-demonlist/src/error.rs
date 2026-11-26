@@ -205,6 +205,13 @@ pub enum DemonlistError {
     ///
     /// Another demon already uses this Geometry Dash level ID
     LevelIdTaken,
+
+    /// `422 UNPROCESSABLE ENTITY` variant
+    ///
+    /// Error Code `42237`
+    ///
+    /// The main list size must be at least 1 and smaller than the extended list size
+    InvalidListBrackets,
 }
 
 impl std::error::Error for DemonlistError {}
@@ -252,6 +259,7 @@ impl PointercrateError for DemonlistError {
             MalformedRawUrl => 42233,
             InvalidLevelId => 42235,
             LevelIdTaken => 42236,
+            InvalidListBrackets => 42237,
         }
     }
 }
@@ -321,6 +329,7 @@ impl Display for DemonlistError {
                 DemonlistError::MalformedRawUrl => tr("error-demonlist-malformedrawurl"),
                 DemonlistError::InvalidLevelId => tr("error-demonlist-invalidlevelid"),
                 DemonlistError::LevelIdTaken => tr("error-demonlist-levelidtaken"),
+                DemonlistError::InvalidListBrackets => tr("error-demonlist-invalidlistbrackets"),
             }
         )
     }

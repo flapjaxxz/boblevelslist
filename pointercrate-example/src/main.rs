@@ -109,6 +109,16 @@ async fn rocket() -> _ {
     // DATABASE_URL environment variable
     let pool = PointercratePool::init().await;
 
+    // Load the main/extended list brackets that list administrators saved in the website (if any)
+    match pool.connection().await {
+        Ok(mut connection) => {
+            if let Err(err) = pointercrate_demonlist::config::load_from_database(&mut connection).await {
+                eprintln!("Failed to load the saved list brackets: {err}");
+            }
+        },
+        Err(err) => eprintln!("Failed to load the saved list brackets: {err}"),
+    }
+
     // Optional bootstrap for the first administrator: if the INITIAL_ADMIN environment variable
     // names an existing user, that user is granted all permissions on startup. Register the account
     // on the website first, set the variable, restart, and then remove the variable again.
