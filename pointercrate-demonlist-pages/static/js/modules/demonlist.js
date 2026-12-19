@@ -88,7 +88,7 @@ export function initializeTimeMachine() {
 
     document.cookie = "when=" + when;
 
-    window.location = "/demonlist/";
+    window.location = (window.POINTERCRATE_BASE || "") + "/demonlist/";
   });
 }
 

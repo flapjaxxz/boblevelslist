@@ -10,14 +10,14 @@ use sqlx::PgConnection;
 
 #[derive(Deserialize, Debug)]
 pub struct PostDemon {
-    name: String,
-    position: i16,
-    requirement: i16,
-    verifier: String,
-    publisher: String,
-    creators: Vec<String>,
-    video: Option<String>,
-    level_id: Option<i64>,
+    pub name: String,
+    pub position: i16,
+    pub requirement: i16,
+    pub verifier: String,
+    pub publisher: String,
+    pub creators: Vec<String>,
+    pub video: Option<String>,
+    pub level_id: Option<i64>,
 }
 
 impl FullDemon {

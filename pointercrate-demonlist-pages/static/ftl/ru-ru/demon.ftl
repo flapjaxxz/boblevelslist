@@ -128,6 +128,7 @@ demon-viewer = Демон #
     .publisher-field = { demon-publisher }:
     .verifier-field = { demon-verifier }:
     .creators-field = { demon-creators }:
+    .layout-button = Отправить в Layout+
     .delete-button = Удалить демон
 
 demon-add-panel = Добавление демона
@@ -209,3 +210,6 @@ list-brackets-panel = Границы списков
     .extended-list-size-field = Расширенный список заканчивается на позиции
     .submit = Сохранить границы
     .success = Сохранено! Страницы списка теперь используют новые границы.
+
+demon-layout-confirm = Скопировать этого демона в Layout+? Рекорды не копируются, и после этого списки больше не синхронизируются.
+demon-layout-success = Скопировано в Layout+! Его можно найти в пользовательской области Layout+.

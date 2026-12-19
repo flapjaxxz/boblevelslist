@@ -129,6 +129,35 @@ export class DemonManager extends FilteredPaginator {
     levelIdForm.addErrorOverride(42235, "demon-level-id-edit");
     levelIdForm.addErrorOverride(42236, "demon-level-id-edit");
 
+    // Copies the demon over to the Layout+ list. Only rendered for list moderators, in the main list's demon manager
+    let layoutButton = document.getElementById("demon-layout-button");
+
+    if (layoutButton) {
+      layoutButton.addEventListener("click", () => {
+        let demon = this.currentObject;
+
+        if (!demon) {
+          return;
+        }
+
+        if (
+          !window.confirm(
+            demon.name + ": " + tr("demonlist", "demon", "demon-layout-confirm")
+          )
+        ) {
+          return;
+        }
+
+        post("/api/v2/demons/" + demon.id + "/layout/", {}, {})
+          .then(() => {
+            this.output.setSuccess(
+              tr("demonlist", "demon", "demon-layout-success")
+            );
+          })
+          .catch(displayError(this.output));
+      });
+    }
+
     // Only rendered for list administrators
     let deleteButton = document.getElementById("demon-delete-button");
 

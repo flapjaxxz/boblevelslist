@@ -8,7 +8,12 @@ use pointercrate_user::auth::{AuthenticatedUser, NonMutating};
 use pointercrate_user_pages::account::AccountPageTab;
 use sqlx::PgConnection;
 
-pub struct DemonsTab;
+/// The demon manager of the user area.
+///
+/// There is one for the main list and one for Layout+ (`layout: true`, see pointercrate-example/src/layout.rs).
+pub struct DemonsTab {
+    pub layout: bool,
+}
 
 #[async_trait::async_trait]
 impl AccountPageTab for DemonsTab {
@@ -39,6 +44,10 @@ impl AccountPageTab for DemonsTab {
     ) -> Markup {
         // deleting a demon is restricted to list administrators (also enforced by the API)
         let can_delete = permissions.require_permission(user.user().permissions, LIST_ADMINISTRATOR).is_ok();
+        // levels can be copied from the main list to Layout+ (only from the main list's demon manager)
+        let can_transfer = !self.layout && permissions.require_permission(user.user().permissions, LIST_MODERATOR).is_ok();
+        // the list brackets are only managed from the main list's demon manager
+        let show_brackets = can_delete && !self.layout;
 
         html! {
             div.left {
@@ -134,10 +143,17 @@ impl AccountPageTab for DemonsTab {
 
                                     }
                                 }
-                                @if can_delete {
+                                @if can_transfer || can_delete {
                                     div.stats-container.flex.cen {
-                                        a.button.red.hover #demon-delete-button style = "margin: 15px 0px 5px" {
-                                            (tr("demon-viewer.delete-button"))
+                                        @if can_transfer {
+                                            a.button.blue.hover #demon-layout-button style = "margin: 15px 10px 5px" {
+                                                (tr("demon-viewer.layout-button"))
+                                            }
+                                        }
+                                        @if can_delete {
+                                            a.button.red.hover #demon-delete-button style = "margin: 15px 10px 5px" {
+                                                (tr("demon-viewer.delete-button"))
+                                            }
                                         }
                                     }
                                 }
@@ -149,7 +165,7 @@ impl AccountPageTab for DemonsTab {
             }
             div.right {
                 (submit_panel())
-                @if can_delete {
+                @if show_brackets {
                     (list_brackets_panel())
                 }
             }

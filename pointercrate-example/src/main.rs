@@ -1,3 +1,5 @@
+mod layout;
+
 use maud::html;
 use pointercrate_core::localization::LocalesLoader;
 use pointercrate_core::pool::PointercratePool;
@@ -16,7 +18,7 @@ use pointercrate_demonlist_pages::account::{
 };
 use pointercrate_user::MODERATOR;
 use pointercrate_user_pages::account::{profile::ProfileTab, users::UsersTab, AccountPageConfig};
-use rocket::{async_trait, fs::FileServer, response::Redirect, serde, uri, Request};
+use rocket::{async_trait, fs::FileServer, local::asynchronous::Client, response::Redirect, serde, uri, Build, Request, Rocket};
 use std::net::IpAddr;
 use unic_langid::lang;
 use unic_langid::subtags::Language;
@@ -132,13 +134,34 @@ async fn rocket() -> _ {
         }
     }
 
+    // The Layout+ list is a second instance of this website that keeps its data in its own database schema
+    // (sharing the user accounts with the main list). It is served in-process below /layout/, see layout.rs
+    let layout_pool = PointercratePool::init_layout().await;
+    let layout_transfer_pool = PointercratePool::from(layout_pool.clone_inner());
+
+    let layout_client = Client::untracked(build_site(layout_pool, true))
+        .await
+        .expect("Failed to start the Layout+ list");
+
+    let layout_proxy = layout::LayoutProxy::new(layout_client);
+
+    build_site(pool, false)
+        .manage(layout::LayoutPool(layout_transfer_pool))
+        .mount(layout::LayoutProxy::mount_point(), layout_proxy.routes())
+        .mount("/", rocket::routes![layout::layout_redirect])
+        .mount("/api/v2/demons/", rocket::routes![layout::transfer_demon])
+}
+
+/// Builds one full instance of the website on top of the given database pool. This is called twice: once for the
+/// main list and once for Layout+ (`layout == true`).
+fn build_site(pool: PointercratePool, layout: bool) -> Rocket<Build> {
     // Set up the HTTP server
     let rocket = rocket::build()
         // Tell it about the connection pool to use (individual handlers can get hold of this pool by declaring an argument of type `&State<PointercratePool>`)
         .manage(pool)
         // Tell pointercrate's core components about navigation bar and footers, so that it knows how to render the website
         // We are passing is as a function pointer so the page can load it in a different language each time a page is rendered
-        .manage(page_configuration as fn() -> PageConfiguration)
+        .manage(if layout { layout_page_configuration as fn() -> PageConfiguration } else { page_configuration as fn() -> PageConfiguration })
         // Register our 404 catcher
         .register("/", rocket::catchers![catch_401, catch_404, catch_422])
         // Register our home page
@@ -169,24 +192,34 @@ async fn rocket() -> _ {
     // that implements the [`AccountPageTab`] trait can be displayed here. Note that
     // tabs will only be visible for users for which
     // [`AccountPageTab::should_display_for`] returns `true`.
-    let account_page_config = AccountPageConfig::default()
-        // Tab where users can modify their own accounts
-        .with_page(ProfileTab)
-        // Tab where users can initiate player claims and manage their claimed players
-        // The link players are sent to for requesting claim verification. Set the DISCORD_URL environment
-        // variable to your own Discord invite; without it the link just points back at the home page.
-        .with_page(ListIntegrationTab(Box::leak(
-            std::env::var("DISCORD_URL").unwrap_or_else(|_| "/".to_string()).into_boxed_str(),
-        )))
-        // Tab where website moderators can manage permissions. 
-        // The vector below specified which permissions a user needs to have for the tab to be displayed.
-        .with_page(UsersTab(vec![MODERATOR, LIST_ADMINISTRATOR]))
-        // Tab where list helpers can manage demons
-        .with_page(DemonsTab)
-        // Tab where list helpers can manage players
-        .with_page(PlayersPage)
-        // Tab where list helpers can manage records
-        .with_page(RecordsPage);
+    let account_page_config = if layout {
+        // The Layout+ user area: the account itself is shared with the main list, but the demons, players and records
+        // that list moderators manage here belong to Layout+
+        AccountPageConfig::default()
+            .with_page(ProfileTab)
+            .with_page(DemonsTab { layout: true })
+            .with_page(PlayersPage)
+            .with_page(RecordsPage)
+    } else {
+        AccountPageConfig::default()
+            // Tab where users can modify their own accounts
+            .with_page(ProfileTab)
+            // Tab where users can initiate player claims and manage their claimed players
+            // The link players are sent to for requesting claim verification. Set the DISCORD_URL environment
+            // variable to your own Discord invite; without it the link just points back at the home page.
+            .with_page(ListIntegrationTab(Box::leak(
+                std::env::var("DISCORD_URL").unwrap_or_else(|_| "/".to_string()).into_boxed_str(),
+            )))
+            // Tab where website moderators can manage permissions.
+            // The vector below specified which permissions a user needs to have for the tab to be displayed.
+            .with_page(UsersTab(vec![MODERATOR, LIST_ADMINISTRATOR]))
+            // Tab where list helpers can manage demons
+            .with_page(DemonsTab { layout: false })
+            // Tab where list helpers can manage players
+            .with_page(PlayersPage)
+            // Tab where list helpers can manage records
+            .with_page(RecordsPage)
+    };
 
     let rocket = rocket.manage(account_page_config);
 
@@ -220,44 +253,78 @@ async fn rocket() -> _ {
 /// links to include) and various metadata without you needing to worry (much)
 /// about styling and layout.
 fn page_configuration() -> PageConfiguration {
+    site_page_configuration(false)
+}
+
+fn layout_page_configuration() -> PageConfiguration {
+    site_page_configuration(true)
+}
+
+fn site_page_configuration(layout: bool) -> PageConfiguration {
+    let site_name = if layout { "Layout+" } else { "Bob Levels List" };
+
     // Define a navigation bar with only two items, a link to the user account page,
     // and a link to your demonlist.
-    let nav_bar = NavigationBar::new("Bob Levels List")
-        .with_item(
-            TopLevelNavigationBarItem::new(
-                Some("/demonlist/"),
-                // Pointercrate uses the "maud" create as its templating engine. 
-                // It allows you to describe HTML via Rust macros that allow you to dynamically generate content using
-                // a Rust-like syntax and by interpolating and Rust variables from surrounding scopes (as long as the
-                // implement the `Render` trait). See https://maud.lambda.xyz/ for details.
-                html! {
-                    span {
-                        (tr("nav-demonlist"))
-                    }
-                },
+    let nav_bar = if layout {
+        // Inside Layout+, links are automatically pointed at Layout+ (see layout.rs). Links that start with /main/
+        // leave Layout+ and lead to the main list.
+        NavigationBar::new("Layout+")
+            .with_item(
+                TopLevelNavigationBarItem::new(Some("/demonlist/"), html! { span { "Layout+" } })
+                    .with_sub_item(Some("/demonlist/statsviewer/"), html! { (tr("nav-demonlist.stats-viewer")) })
+                    .with_sub_item(Some("/demonlist/?submitter=true"), html! { (tr("nav-demonlist.record-submitter")) })
+                    .with_sub_item(Some("/demonlist/?timemachine=true"), html! { (tr("nav-demonlist.time-machine")) }),
             )
-            // Add a drop down to the demonlist item, just like on pointercrate.com
-            .with_sub_item(Some("/demonlist/statsviewer/"), html! { (tr("nav-demonlist.stats-viewer")) })
-            .with_sub_item(Some("/demonlist/?submitter=true"), html! { (tr("nav-demonlist.record-submitter")) })
-            .with_sub_item(Some("/demonlist/?timemachine=true"), html! { (tr("nav-demonlist.time-machine")) }),
-        )
-        .with_item(TopLevelNavigationBarItem::new(Some("/login/"), {
-            html! {
-                span {
-                    (tr("nav-userarea"))
-                }
-            }
-        }));
+            .with_item(TopLevelNavigationBarItem::new(
+                Some("/main/demonlist/"),
+                html! { span { "Main List" } },
+            ))
+            .with_item(
+                TopLevelNavigationBarItem::new(Some("/login/"), html! { span { (tr("nav-userarea")) } })
+                    .with_sub_item(Some("/main/login/"), html! { "Main List User Area" }),
+            )
+    } else {
+        NavigationBar::new("Bob Levels List")
+            .with_item(
+                TopLevelNavigationBarItem::new(
+                    Some("/demonlist/"),
+                    // Pointercrate uses the "maud" create as its templating engine.
+                    // It allows you to describe HTML via Rust macros that allow you to dynamically generate content using
+                    // a Rust-like syntax and by interpolating and Rust variables from surrounding scopes (as long as the
+                    // implement the `Render` trait). See https://maud.lambda.xyz/ for details.
+                    html! {
+                        span {
+                            (tr("nav-demonlist"))
+                        }
+                    },
+                )
+                // Add a drop down to the demonlist item, just like on pointercrate.com
+                .with_sub_item(Some("/demonlist/statsviewer/"), html! { (tr("nav-demonlist.stats-viewer")) })
+                .with_sub_item(Some("/demonlist/?submitter=true"), html! { (tr("nav-demonlist.record-submitter")) })
+                .with_sub_item(Some("/demonlist/?timemachine=true"), html! { (tr("nav-demonlist.time-machine")) }),
+            )
+            // The same menu for the Layout+ list
+            .with_item(
+                TopLevelNavigationBarItem::new(Some("/layout/demonlist/"), html! { span { "Layout+" } })
+                    .with_sub_item(Some("/layout/demonlist/statsviewer/"), html! { (tr("nav-demonlist.stats-viewer")) })
+                    .with_sub_item(Some("/layout/demonlist/?submitter=true"), html! { (tr("nav-demonlist.record-submitter")) })
+                    .with_sub_item(Some("/layout/demonlist/?timemachine=true"), html! { (tr("nav-demonlist.time-machine")) }),
+            )
+            .with_item(
+                TopLevelNavigationBarItem::new(Some("/login/"), html! { span { (tr("nav-userarea")) } })
+                    .with_sub_item(Some("/layout/login/"), html! { "Layout+ User Area" }),
+            )
+    };
 
     // A footer consists of a copyright notice, an arbitrary amount of columns
     // displayed below it, side-by-side, and potentially some social media links to
     // your team
     let footer = Footer::new(html! {
-        "© Copyright 2026 Bob Levels List"
+        "© Copyright 2026 " (site_name)
         br;
         "All rights reserved"
         br;
-        "Bob Levels List is in no way affiliated with RobTopGamesAB ® or pointercrate.com"
+        (site_name) " is in no way affiliated with RobTopGamesAB ® or pointercrate.com"
     })
     // Add a column with links for various list-related highlights
     .with_column(FooterColumn::LinkList {
@@ -276,9 +343,9 @@ fn page_configuration() -> PageConfiguration {
     });
 
     // Stitching it all together into a page configuration
-    PageConfiguration::new("Bob Levels List", nav_bar, footer)
+    PageConfiguration::new(site_name, nav_bar, footer)
         // Used for the HTML "author" meta tag
-        .author("Bob Levels List")
+        .author(site_name)
         // Used for the HTML "keywords" meta tag
-        .keywords("Geometry Dash, demonlist, Bob Levels List, levels list")
+        .keywords(if layout { "Geometry Dash, demonlist, Layout+, layouts" } else { "Geometry Dash, demonlist, Bob Levels List, levels list" })
 }

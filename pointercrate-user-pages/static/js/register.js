@@ -49,7 +49,7 @@ function intializeRegisterForm() {
   registerForm.onSubmit(function (event) {
     post("/register/", {}, registerForm.serialize())
       .then((response) => {
-        window.location = "/account/";
+        window.location = (window.POINTERCRATE_BASE || "") + "/account/";
       })
       .catch((response) => {
         if (response.status === 409) {
@@ -72,7 +72,7 @@ function googleOauthRegisterCallback(response) {
     let formData = dialog.form.serialize();
     formData["credential"] = response["credential"];
     post("/api/v1/auth/oauth/google/register/", {}, formData)
-      .then(() => (window.location = "/account/"))
+      .then(() => (window.location = (window.POINTERCRATE_BASE || "") + "/account/"))
       .catch(displayError(dialog.form));
   });
   dialog.open();

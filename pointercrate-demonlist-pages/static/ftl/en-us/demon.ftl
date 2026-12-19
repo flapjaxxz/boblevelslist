@@ -126,6 +126,7 @@ demon-viewer = Demon #
     .publisher-field = { demon-publisher }:
     .verifier-field = { demon-verifier }:
     .creators-field = { demon-creators }:
+    .layout-button = Send to Layout+
     .delete-button = Delete demon
 
 demon-add-panel = Add Demon
@@ -207,3 +208,6 @@ list-brackets-panel = List brackets
     .extended-list-size-field = Extended List ends at position
     .submit = Save brackets
     .success = Saved! The list pages now use the new brackets.
+
+demon-layout-confirm = Copy this demon over to Layout+? Its records are not copied, and afterwards the two lists no longer sync.
+demon-layout-success = Copied to Layout+! You can find it in the Layout+ User Area.

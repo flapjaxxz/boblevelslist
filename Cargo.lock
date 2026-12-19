@@ -2160,6 +2160,7 @@ dependencies = [
  "reqwest",
  "rocket",
  "serde",
+ "sqlx",
  "unic-langid",
 ]
 

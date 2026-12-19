@@ -37,7 +37,7 @@ function initializeLoginForm() {
         "Basic " + btoa(loginUsername.value + ":" + loginPassword.value),
     })
       .then((response) => {
-        window.location = "/account/";
+        window.location = (window.POINTERCRATE_BASE || "") + "/account/";
       })
       .catch((response) => {
         console.log(response);
@@ -58,7 +58,7 @@ function googleOauthCallback(response) {
   let error = document.getElementById("g-signin-error");
 
   post("/api/v1/auth/oauth/google/", {}, response)
-    .then(() => (window.location = "/account/"))
+    .then(() => (window.location = (window.POINTERCRATE_BASE || "") + "/account/"))
     .catch((response) => {
       error.innerText = response.data.message;
       error.style.display = "block";
