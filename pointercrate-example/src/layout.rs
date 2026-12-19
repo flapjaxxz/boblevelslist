@@ -142,7 +142,7 @@ impl Handler for LayoutProxy {
         }
 
         if let Some(ip) = request.client_ip() {
-            inner_request.set_remote(SocketAddr::new(ip, 0));
+            inner_request = inner_request.remote(SocketAddr::new(ip, 0));
         }
 
         inner_request.set_body(body);
