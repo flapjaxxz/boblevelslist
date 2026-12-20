@@ -1,0 +1,37 @@
+name: Compile check
+on:
+  push:
+    branches:
+      - master
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres
+        env:
+          POSTGRES_USER: pointercrate
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: pointercrate
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migrations
+        run: |
+          for m in $(ls migrations/*.up.sql | sort); do
+            PGPASSWORD=postgres psql -h localhost -U pointercrate -d pointercrate -v ON_ERROR_STOP=1 -q -f "$m" > /dev/null
+          done
+      - name: cargo check
+        env:
+          DATABASE_URL: postgresql://pointercrate:postgres@localhost/pointercrate
+        run: cargo check --locked -p pointercrate-example 2>&1 | tee check.log
+      - name: Show errors
+        if: failure()
+        run: grep -n -A12 "^error" check.log | head -120
