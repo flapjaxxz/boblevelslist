@@ -29,6 +29,7 @@ jobs:
             PGPASSWORD=postgres psql -h localhost -U pointercrate -d pointercrate -v ON_ERROR_STOP=1 -q -f "$m" > /dev/null
           done
       - name: cargo check
+        shell: bash
         env:
           DATABASE_URL: postgresql://pointercrate:postgres@localhost/pointercrate
         run: cargo check --locked -p pointercrate-example 2>&1 | tee check.log

@@ -126,7 +126,7 @@ impl Handler for LayoutProxy {
 
         let body = match data.open(ByteUnit::Mebibyte(4)).into_bytes().await {
             Ok(body) => body.into_inner(),
-            Err(_) => return Outcome::from(request, error_response(Status::BadRequest)),
+            Err(_) => return Outcome::Success(error_response(Status::BadRequest)),
         };
 
         let mut inner_request = self.client.req(request.method(), inner_uri);
@@ -194,7 +194,7 @@ impl Handler for LayoutProxy {
 
         builder.sized_body(bytes.len(), Cursor::new(bytes));
 
-        Outcome::from(request, builder.finalize())
+        Outcome::Success(builder.finalize())
     }
 }
 

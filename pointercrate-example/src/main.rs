@@ -112,13 +112,8 @@ async fn rocket() -> _ {
     let pool = PointercratePool::init().await;
 
     // Load the main/extended list brackets that list administrators saved in the website (if any)
-    match pool.connection().await {
-        Ok(mut connection) => {
-            if let Err(err) = pointercrate_demonlist::config::load_from_database(&mut connection).await {
-                eprintln!("Failed to load the saved list brackets: {err}");
-            }
-        },
-        Err(err) => eprintln!("Failed to load the saved list brackets: {err}"),
+    if let Err(err) = pointercrate_demonlist::config::load_from_database(&pool.clone_inner()).await {
+        eprintln!("Failed to load the saved list brackets: {err}");
     }
 
     // Optional bootstrap for the first administrator: if the INITIAL_ADMIN environment variable

@@ -1,5 +1,5 @@
 use pointercrate_core::util::from_env_or_default;
-use sqlx::{PgConnection, Row};
+use sqlx::{PgConnection, PgPool, Row};
 use std::sync::atomic::{AtomicI16, Ordering};
 
 // Values saved by list administrators (User Area -> Demons). 0 means "not set", in which case the
@@ -27,9 +27,9 @@ pub fn are_valid_brackets(list_size: i16, extended_list_size: i16) -> bool {
 }
 
 /// Loads the brackets saved in the database (if any) into memory. Call once at startup.
-pub async fn load_from_database(connection: &mut PgConnection) -> Result<(), sqlx::Error> {
+pub async fn load_from_database(pool: &PgPool) -> Result<(), sqlx::Error> {
     let rows = sqlx::query("SELECT key, value FROM list_settings WHERE key IN ('list_size', 'extended_list_size')")
-        .fetch_all(connection)
+        .fetch_all(pool)
         .await?;
 
     for row in rows {
