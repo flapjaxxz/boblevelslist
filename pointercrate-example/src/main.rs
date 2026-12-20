@@ -111,11 +111,6 @@ async fn rocket() -> _ {
     // DATABASE_URL environment variable
     let pool = PointercratePool::init().await;
 
-    // Load the main/extended list brackets that list administrators saved in the website (if any)
-    if let Err(err) = pointercrate_demonlist::config::load_from_database(&pool.clone_inner()).await {
-        eprintln!("Failed to load the saved list brackets: {err}");
-    }
-
     // Optional bootstrap for the first administrator: if the INITIAL_ADMIN environment variable
     // names an existing user, that user is granted all permissions on startup. Register the account
     // on the website first, set the variable, restart, and then remove the variable again.
@@ -129,14 +124,33 @@ async fn rocket() -> _ {
         }
     }
 
-    // The Layout+ list is a second instance of this website that keeps its data in its own database schema
-    // (sharing the user accounts with the main list). It is served in-process below /layout/, see layout.rs
-    let layout_pool = PointercratePool::init_layout().await;
-    let layout_transfer_pool = PointercratePool::from(layout_pool.clone_inner());
+    // Loading the saved list brackets and setting up Layout+ happens on a blocking thread: the futures involved
+    // (sqlx with executors that are generic over lifetimes) trip up the compiler's check that this function's own
+    // future is `Send`, and `block_on` does not require that.
+    let main_pool = pool.clone_inner();
+    let runtime = rocket::tokio::runtime::Handle::current();
 
-    let layout_client = Client::untracked(build_site(layout_pool, true))
-        .await
-        .expect("Failed to start the Layout+ list");
+    let (layout_transfer_pool, layout_client) = rocket::tokio::task::spawn_blocking(move || {
+        runtime.block_on(async move {
+            // The main/extended list brackets that list administrators saved in the website (if any)
+            if let Err(err) = pointercrate_demonlist::config::load_from_database(&main_pool).await {
+                eprintln!("Failed to load the saved list brackets: {err}");
+            }
+
+            // The Layout+ list is a second instance of this website that keeps its data in its own database schema
+            // (sharing the user accounts with the main list). It is served in-process below /layout/, see layout.rs
+            let layout_pool = PointercratePool::init_layout().await;
+            let layout_transfer_pool = PointercratePool::from(layout_pool.clone_inner());
+
+            let layout_client = Client::untracked(build_site(layout_pool, true))
+                .await
+                .expect("Failed to start the Layout+ list");
+
+            (layout_transfer_pool, layout_client)
+        })
+    })
+    .await
+    .expect("Failed to set up the Layout+ list");
 
     let layout_proxy = layout::LayoutProxy::new(layout_client);
 
