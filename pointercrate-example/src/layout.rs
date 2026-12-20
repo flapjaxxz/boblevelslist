@@ -19,7 +19,6 @@ use rocket::{
     data::{ByteUnit, Data},
     http::{Header, Method, Status},
     local::asynchronous::Client,
-    response::Redirect,
     route::{Handler, Outcome},
     Request, Response, Route, State,
 };
@@ -196,12 +195,6 @@ impl Handler for LayoutProxy {
 
         Outcome::Success(builder.finalize())
     }
-}
-
-/// `/layout` (without a trailing slash) is not matched by the proxy routes above
-#[rocket::get("/layout")]
-pub fn layout_redirect() -> Redirect {
-    Redirect::to("/layout/demonlist/")
 }
 
 /// The database pool for the Layout+ list, managed by the main list so that levels can be copied over

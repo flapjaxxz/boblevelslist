@@ -157,7 +157,6 @@ async fn rocket() -> _ {
     build_site(pool, false)
         .manage(layout::LayoutPool(layout_transfer_pool))
         .mount(layout::LayoutProxy::mount_point(), layout_proxy.routes())
-        .mount("/", rocket::routes![layout::layout_redirect])
         .mount("/api/v2/demons/", rocket::routes![layout::transfer_demon])
 }
 
